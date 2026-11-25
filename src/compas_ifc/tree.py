@@ -425,7 +425,7 @@ class TreeMixin:
         """Create an IfcLocalPlacement with PlacementRelTo for correct hierarchy."""
         from compas_ifc.conversions.frame import frame_to_ifc_axis2_placement_3d
 
-        local_frame = Frame.from_transformation(element.transformation)
+        local_frame = Frame.from_transformation(element.transformation or Transformation())
         local_placement = frame_to_ifc_axis2_placement_3d(self, local_frame)
 
         parent_placement = None

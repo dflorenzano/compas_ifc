@@ -111,9 +111,7 @@ print(f"  Parse fail: {parse_fail}")
 # Check cache effectiveness
 # ------------------------------------------------------------------
 
-from compas_ifc.conversions.reading import _MAPPED_GEOMETRY_CACHE
-
-cache_size = len(_MAPPED_GEOMETRY_CACHE)
+cache_size = len(model._file._mapped_geometry_cache)  # the cache of this file
 print(f"\nRead cache entries: {cache_size}")
 print(f"  (Each entry = one unique template parsed once,")
 print(f"   reused for all instances of that map)")

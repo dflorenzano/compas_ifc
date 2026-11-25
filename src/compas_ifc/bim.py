@@ -165,10 +165,7 @@ class BuildingInformationModel(ElementFactoryMixin, InteractionMixin, TreeMixin,
             # compas_model.Model.__init__ assigns its default unit before IFCFile exists;
             # the IFC project carries the unit, so the default is ignored.
             return
-        projects = self._file.get_entities_by_type("IfcProject")
-        if not projects:
-            return
-        project = projects[0]
+        project = self._file.default_project  # a new model has no project yet: the unit is on it, so it is made here
         if value == "mm":
             project.length_unit.Prefix = "MILLI"
         elif value == "cm":
@@ -625,8 +622,8 @@ class BuildingInformationModel(ElementFactoryMixin, InteractionMixin, TreeMixin,
             ifc_entity.geometry = element._geometry
 
         # Sync transformation → IFC placement (with PlacementRelTo for hierarchy)
-        if element.transformation:
-            self._assign_ifc_placement(element, parent)
+        # also for an element without a transformation: without a placement it does not follow its parent
+        self._assign_ifc_placement(element, parent)
 
         # Sync properties → IFC schema attributes + property sets
         if element._properties:

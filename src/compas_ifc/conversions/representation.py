@@ -39,16 +39,12 @@ from compas_ifc.representations import Revolution
 if TYPE_CHECKING:
     from compas_ifc.bim import BuildingInformationModel
 
-REPRESENTATION_CACHE = {}
-SHAPE_REP_CACHE = {}
-REPRESENTATION_MAP_CACHE = {}
-
 
 def assign_body_representation(entity: IfcProduct, representation: Union[Shape, Mesh, Brep]):
     """Assign a body representation to an entity.
 
     When the same geometry Python object (same ``id()``) is assigned to
-    multiple entities, proper IFC instancing is used automatically:
+    multiple entities of one file, proper IFC instancing is used automatically:
 
     - **1st use**: creates a direct ``IfcShapeRepresentation`` with the
       geometry items and stores the inner shape rep for potential reuse.
@@ -65,17 +61,19 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
     """
     model: BuildingInformationModel = entity.model
     geom_id = id(representation)
+    shape_reps = model._file._shape_rep_cache
+    representation_maps = model._file._representation_map_cache
 
-    if geom_id in REPRESENTATION_MAP_CACHE:
+    if geom_id in representation_maps:
         # 3rd+ use: reuse existing map -> new MappedItem
-        _assign_mapped_body(model, entity, REPRESENTATION_MAP_CACHE[geom_id])
+        _assign_mapped_body(model, entity, representation_maps[geom_id])
         return
 
-    if geom_id in SHAPE_REP_CACHE:
+    if geom_id in shape_reps:
         # 2nd use: promote to instanced representation
-        inner_rep = SHAPE_REP_CACHE[geom_id]
+        inner_rep = shape_reps[geom_id]
         rep_map = _create_representation_map(model, inner_rep)
-        REPRESENTATION_MAP_CACHE[geom_id] = rep_map
+        representation_maps[geom_id] = rep_map
         _assign_mapped_body(model, entity, rep_map)
         return
 
@@ -90,7 +88,7 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
         Items=items,
     )
 
-    SHAPE_REP_CACHE[geom_id] = ifc_shape_representation
+    shape_reps[geom_id] = ifc_shape_representation
 
     ifc_product_definition_shape = model._create(
         "IfcProductDefinitionShape",
@@ -98,7 +96,6 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
     )
 
     entity.Representation = ifc_product_definition_shape
-    REPRESENTATION_CACHE[geom_id] = ifc_product_definition_shape
 
 
 def _geometry_to_ifc_items(model: BuildingInformationModel, representation):

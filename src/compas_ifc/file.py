@@ -97,6 +97,10 @@ class IFCFile(object):
         self._stylemap = {}  # entity_id → visual style dict (facecolors or shellcolors)
         self._relationmap_aggregates = {}  # map of IfcRelAggregates
         self._relationmap_contains = {}  # map of IfcRelContainedInSpatialStructure
+        # Bodies that are shared inside this file. Per file: entity ids and id() of a geometry mean nothing in another file.
+        self._mapped_geometry_cache = {}  # read: IfcRepresentationMap entity id -> parsed template geometry
+        self._shape_rep_cache = {}  # write: id(geometry) -> its IfcShapeRepresentation (first use)
+        self._representation_map_cache = {}  # write: id(geometry) -> its IfcRepresentationMap (second use on)
         self._default_context = None
         self._default_body_context = None
         self._default_axis_context = None
@@ -3431,7 +3435,13 @@ class IFCFile(object):
             return self._create_entity("IfcRelConnectsPorts", GlobalId=guid, RelatingPort=parent, RelatedPort=child)
 
         if parent.is_a("IfcElement") and child.is_a("IfcElement"):
-            return self._create_entity("IfcRelConnectsElements", GlobalId=guid, RelatingElement=parent, RelatedElement=child)
+            # A child below an element in the model tree is a part of it, not a connection:
+            # the tree is read from void, fill and aggregate relationships (tree.py).
+            if child.is_a("IfcOpeningElement"):
+                return self._create_entity("IfcRelVoidsElement", GlobalId=guid, RelatingBuildingElement=parent, RelatedOpeningElement=child)
+            if parent.is_a("IfcOpeningElement"):
+                return self._create_entity("IfcRelFillsElement", GlobalId=guid, RelatingOpeningElement=parent, RelatedBuildingElement=child)
+            return self._create_entity("IfcRelAggregates", GlobalId=guid, RelatingObject=parent, RelatedObjects=[child])
 
         if parent.is_a("IfcGroup"):
             return self._create_entity("IfcRelAssignsToGroup", GlobalId=guid, RelatingGroup=parent, RelatedObjects=[child])

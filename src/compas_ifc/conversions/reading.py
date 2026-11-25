@@ -1300,14 +1300,12 @@ def read_IfcTriangulatedFaceSet(tfs):
 # Mapped item
 # ==========================================================================
 
-_MAPPED_GEOMETRY_CACHE = {}  # IfcRepresentationMap entity id -> parsed template geometry
-
 
 def read_IfcMappedItem(mapped_item):
     """Unwrap an IfcMappedItem and return the parsed inner geometry.
 
-    Template geometry is cached by ``IfcRepresentationMap`` entity id so that
-    multiple instances sharing the same map parse the inner geometry only once.
+    Template geometry is cached on the file by ``IfcRepresentationMap`` entity id
+    so that multiple instances sharing the same map parse the inner geometry only once.
     Each call returns a *copy* of the template with the per-instance transform
     applied.
 
@@ -1324,8 +1322,9 @@ def read_IfcMappedItem(mapped_item):
     map_id = source.entity.id()
 
     # Look up or parse the template geometry (once per IfcRepresentationMap)
-    if map_id in _MAPPED_GEOMETRY_CACHE:
-        geom = _MAPPED_GEOMETRY_CACHE[map_id]
+    cache = mapped_item.file._mapped_geometry_cache
+    if map_id in cache:
+        geom = cache[map_id]
     else:
         inner_rep = source.MappedRepresentation
         geom = None
@@ -1336,7 +1335,7 @@ def read_IfcMappedItem(mapped_item):
                     break
             except Exception:
                 continue
-        _MAPPED_GEOMETRY_CACHE[map_id] = geom
+        cache[map_id] = geom
 
     if geom is None:
         return None
