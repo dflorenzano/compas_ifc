@@ -42,7 +42,7 @@ def test_a_child_of_an_element_is_written_as_void_fill_or_aggregate(path):
     assert [(r.RelatingBuildingElement.Name, r.RelatedOpeningElement.Name) for r in file.by_type("IfcRelVoidsElement")] == [("wall", "opening")]
     assert [(r.RelatingOpeningElement.Name, r.RelatedBuildingElement.Name) for r in file.by_type("IfcRelFillsElement")] == [("opening", "door")]
     assert ("stair", "flight") in [(r.RelatingObject.Name, r.RelatedObjects[0].Name) for r in file.by_type("IfcRelAggregates")]
-    assert file.by_type("IfcRelConnectsElements", include_subtypes=False) == []
+    assert len(file.by_type("IfcRelConnectsElements", include_subtypes=False)) == 0  # a list in ifcopenshell 0.8, a tuple in 0.9
 
 
 def test_the_tree_below_an_element_is_read_back(path):
@@ -97,3 +97,13 @@ def test_two_files_in_one_process_do_not_share_bodies(tmp_path):
     again.save(str(tmp_path / "again.ifc"))
     count = lambda name, word: (tmp_path / name).read_text().count(word + "(")  # noqa: E731
     assert [count("again.ifc", word) for word in ("IFCPOLYGONALFACESET", "IFCMAPPEDITEM")] == [count("one.ifc", word) for word in ("IFCPOLYGONALFACESET", "IFCMAPPEDITEM")]
+
+
+def test_a_model_in_ifc4x3_is_made_written_and_read(tmp_path):
+    bim = BuildingInformationModel.template(schema="IFC4X3", unit="m", use_occ=True)
+    bim.create_element("IfcWall", parent=bim.storeys[0], geometry=box(1, 1, 1), name="wall")
+    path = tmp_path / "ifc4x3.ifc"
+    bim.save(str(path))
+    back = BuildingInformationModel(str(path), use_occ=True)
+    assert back.schema_name == "IFC4X3_ADD2"
+    assert [element.name for element in back.elements() if element.name == "wall"] == ["wall"]

@@ -126,7 +126,7 @@ class IFCFile(object):
         self.use_occ = use_occ
         if filepath is None:
             self._file = ifcopenshell.file(schema=schema)
-            file_name = self._file.wrapped_data.header().file_name_py()
+            file_name = self._file.header.file_name  # the public header API (ifcopenshell 0.8 and 0.9)
             file_name.author = ["Unknown Author"]
             file_name.organization = ["Unknown Organization"]
             if self.verbose:
@@ -136,7 +136,8 @@ class IFCFile(object):
             if self.verbose:
                 print("IFC file loaded: {}".format(filepath))
 
-        self._schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(self._file.schema)
+        # the full name (IFC4X3_ADD2, not IFC4X3): ifcopenshell 0.9 knows only the full name of IFC4X3
+        self._schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(self._file.schema_identifier)
 
         if load_geometries and filepath is not None:
             self.load_geometries()

@@ -31,6 +31,7 @@ install from local clones and for the commits this port was tested with.
 * A BRep whose faces do not share their edges (for example a faceted body read from a file) is written with closed edge loops. Before, a straight edge that was met again in the other direction kept the orientation of the first one, and the loop broke the rules `IfcEdgeLoop.IsContinuous` and `IfcEdgeLoop.IsClosed`.
 * A BRep that has no solid after sewing is written. Before, the write stopped with `AttributeError: 'Brep' object has no attribute 'occ_shape'`.
 * With `use_occ=True` a body that is an `IfcAdvancedBrep` or an `IfcFacetedBrep` is read as a solid: these products are evaluated with the ifcopenshell setting `reorient-shells`. Before, ifcopenshell gave such a body as loose faces, so the openings of its host did not become modifier records and its volume was wrong. The read of other bodies does not change.
+* compas_ifc runs on ifcopenshell 0.9; the requirement is `ifcopenshell == 0.9.0.post1`. A new file reads its header through the public `file.header`. Before, `IFCFile` used `wrapped_data.header()`, which ifcopenshell 0.9 no longer has, and every new model failed with `AttributeError`. The schema of a file is looked up by its full name (`IFC4X3_ADD2`), which ifcopenshell 0.9 needs to read or make an IFC4X3 file.
 * **Breaking:** requires `compas >= 3.0.0`, the COMPAS 3 version of
   `compas_model`, and Python 3.12. COMPAS 2 is supported up to `2.1.0`.
 * **Breaking:** with `use_occ=True` the visual geometry of an element is a
