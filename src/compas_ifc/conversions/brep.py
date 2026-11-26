@@ -368,6 +368,10 @@ def _build_shell_faces(shell, model, get_bspline, get_line, get_circle, get_elli
                     IfcEdgeCurve = get_bspline(edge)
                 elif edge.is_line:
                     IfcEdgeCurve = get_line(edge)
+                    # A line is shared by its end points, in both directions: when the IfcEdgeCurve was written
+                    # for an edge that runs the other way, the orientation in this loop is the opposite one.
+                    if IfcEdgeCurve is not None and TOL.geometric_key(IfcEdgeCurve.EdgeStart.VertexGeometry.Coordinates) != TOL.geometric_key(_edge_start(edge)):
+                        oriented = not oriented
                 elif edge.is_circle:
                     IfcEdgeCurve, _ = get_circle(edge)
                 elif edge.is_ellipse:
@@ -509,13 +513,13 @@ def _find_orphan_faces(brep):
 
     shell_face_hashes = set()
     for shell in brep.shells:
-        exp = TopExp_Explorer(shell.occ_shape, TopAbs_FACE)
+        exp = TopExp_Explorer(shell.native_brep, TopAbs_FACE)
         while exp.More():
             shell_face_hashes.add(exp.Current().__hash__())
             exp.Next()
 
     orphans = []
-    exp = TopExp_Explorer(brep.occ_shape, TopAbs_FACE)
+    exp = TopExp_Explorer(brep.native_brep, TopAbs_FACE)
     while exp.More():
         face = exp.Current()
         if face.__hash__() not in shell_face_hashes:

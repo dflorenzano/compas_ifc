@@ -28,6 +28,9 @@ install from local clones and for the commits this port was tested with.
 * Every element that is added gets an `IfcLocalPlacement` relative to its parent, also without a transformation. Before, such an element had no placement and did not follow its parent (for example the elevation of its storey).
 * `BuildingInformationModel.unit = ...` on a new model makes the `IfcProject` and sets its length unit. Before, the call did nothing while the model had no project.
 * The caches of shared bodies (mapped items when a file is read; representation maps when a file is written) belong to the file. Before, they were module dictionaries that were never emptied: a second file in one process could get bodies of the first. Removed: `conversions.reading._MAPPED_GEOMETRY_CACHE`, `conversions.representation.REPRESENTATION_CACHE`, `SHAPE_REP_CACHE`, `REPRESENTATION_MAP_CACHE`.
+* A BRep whose faces do not share their edges (for example a faceted body read from a file) is written with closed edge loops. Before, a straight edge that was met again in the other direction kept the orientation of the first one, and the loop broke the rules `IfcEdgeLoop.IsContinuous` and `IfcEdgeLoop.IsClosed`.
+* A BRep that has no solid after sewing is written. Before, the write stopped with `AttributeError: 'Brep' object has no attribute 'occ_shape'`.
+* With `use_occ=True` a body that is an `IfcAdvancedBrep` or an `IfcFacetedBrep` is read as a solid: these products are evaluated with the ifcopenshell setting `reorient-shells`. Before, ifcopenshell gave such a body as loose faces, so the openings of its host did not become modifier records and its volume was wrong. The read of other bodies does not change.
 * **Breaking:** requires `compas >= 3.0.0`, the COMPAS 3 version of
   `compas_model`, and Python 3.12. COMPAS 2 is supported up to `2.1.0`.
 * **Breaking:** with `use_occ=True` the visual geometry of an element is a

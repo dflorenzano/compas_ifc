@@ -25,6 +25,18 @@ if TYPE_CHECKING:
     from compas_ifc.entities.generated.IFC4 import *  # noqa: F401, F403
 
 
+def _has_solid_brep(product) -> bool:
+    """True if the body of a product holds an ``IfcManifoldSolidBrep`` (``IfcAdvancedBrep``, ``IfcFacetedBrep``), directly or through a mapped item."""
+    representations = list(product.Representation.Representations) if product.Representation else []
+    while representations:
+        for item in representations.pop().Items:
+            if item.is_a("IfcManifoldSolidBrep"):
+                return True
+            if item.is_a("IfcMappedItem"):
+                representations.append(item.MappingSource.MappedRepresentation)
+    return False
+
+
 class IFCFile(object):
     """The IFCFile class is a wrapper around an ifcopenshell file object. It provides low-level access to the IFC data.
 
@@ -1137,6 +1149,8 @@ class IFCFile(object):
         settings.set(settings.CONVERT_BACK_UNITS, True)
         settings.set(settings.USE_PYTHON_OPENCASCADE, True)
         settings.set("disable-opening-subtractions", True)
+        if _has_solid_brep(entity.entity):
+            settings.set("reorient-shells", True)  # else ifcopenshell gives the BRep as loose faces (see load_geometries)
         try:
             shape = ifcopenshell.geom.create_shape(settings, entity.entity)
         except Exception:
@@ -1251,6 +1265,23 @@ class IFCFile(object):
                 geo = shape.geometry
                 self._geometrymap[product.id()] = TessellatedBrep(vertices=geo.verts, edges=geo.edges, faces=geo.faces)
                 self._stylemap.setdefault(product.id(), {"facecolors": []})
+
+        if self.use_occ:
+            # ifcopenshell gives an IfcManifoldSolidBrep (advanced or faceted) as loose faces, without a shell or a
+            # solid, unless "reorient-shells" is set; with it, the closed shell comes back as a solid. Only these
+            # products: the setting also changes the read of other bodies (surface models) of a file.
+            # ponytail: these products are evaluated twice; one iterator per setting if a file has many of them.
+            from compas.geometry import Brep
+
+            settings.set("reorient-shells", True)
+            for product in self._file.by_type("IfcProduct"):
+                if product.id() not in self._geometrymap or not _has_solid_brep(product):
+                    continue
+                try:
+                    shape = ifcopenshell.geom.create_shape(settings, product)
+                except Exception:
+                    continue
+                self._geometrymap[product.id()] = Brep.from_native(shape.geometry)
 
         if self.verbose:
             print(f"Time to load all {len(self._geometrymap)} visual geometries {(time.time() - start):.3f}s")
