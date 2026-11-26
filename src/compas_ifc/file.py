@@ -25,12 +25,15 @@ if TYPE_CHECKING:
     from compas_ifc.entities.generated.IFC4 import *  # noqa: F401, F403
 
 
-def _has_solid_brep(product) -> bool:
-    """True if the body of a product holds an ``IfcManifoldSolidBrep`` (``IfcAdvancedBrep``, ``IfcFacetedBrep``), directly or through a mapped item."""
+def _has_solid_brep(product, closed_face_sets=False) -> bool:
+    """True if the body of a product holds an ``IfcManifoldSolidBrep`` (``IfcAdvancedBrep``, ``IfcFacetedBrep``), directly or through a mapped item.
+
+    With ``closed_face_sets`` also a closed ``IfcTessellatedFaceSet`` (``IfcPolygonalFaceSet``, ``IfcTriangulatedFaceSet``: a mesh).
+    """
     representations = list(product.Representation.Representations) if product.Representation else []
     while representations:
         for item in representations.pop().Items:
-            if item.is_a("IfcManifoldSolidBrep"):
+            if item.is_a("IfcManifoldSolidBrep") or (closed_face_sets and item.is_a("IfcTessellatedFaceSet") and getattr(item, "Closed", False)):
                 return True
             if item.is_a("IfcMappedItem"):
                 representations.append(item.MappingSource.MappedRepresentation)
@@ -1150,8 +1153,8 @@ class IFCFile(object):
         settings.set(settings.CONVERT_BACK_UNITS, True)
         settings.set(settings.USE_PYTHON_OPENCASCADE, True)
         settings.set("disable-opening-subtractions", True)
-        if _has_solid_brep(entity.entity):
-            settings.set("reorient-shells", True)  # else ifcopenshell gives the BRep as loose faces (see load_geometries)
+        if _has_solid_brep(entity.entity, closed_face_sets=True):
+            settings.set("reorient-shells", True)  # else ifcopenshell gives the BRep or the closed mesh as loose faces (see load_geometries)
         try:
             shape = ifcopenshell.geom.create_shape(settings, entity.entity)
         except Exception:

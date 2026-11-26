@@ -132,3 +132,24 @@ def test_a_voiding_feature_below_an_element_voids_it(tmp_path):
     host = next(element for element in back.elements() if element.name == "beam")
     assert sum(1 for record in back.interaction_records() if isinstance(record, ModifierRecord)) == 1
     assert (host.base_geometry.volume, host.final_geometry.volume) == (pytest.approx(1.2, abs=1e-6), pytest.approx(1.05, abs=1e-6))
+
+
+def test_the_opening_of_a_mesh_host_is_a_modifier_record(tmp_path):
+    """A host whose body is a closed mesh: its opening is a modifier record, as for a BRep host. Expected values written before the first run.
+
+    A wall 4 x 0.3 x 1 (1.2) as a mesh of 6 quads, written as a closed `IfcPolygonalFaceSet`, with an opening 1 x 0.3 x 0.5 (0.15):
+    one record, the body whole (1.2) and cut (1.05). Before: no record, the body cut by ifcopenshell (1.05 and 1.05).
+    """
+    from compas.datastructures import Mesh
+    from compas_model.interactions import ModifierRecord
+
+    vertices = [(0, 0, 0), (4, 0, 0), (4, 0.3, 0), (0, 0.3, 0), (0, 0, 1), (4, 0, 1), (4, 0.3, 1), (0, 0.3, 1)]
+    faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+    bim = BuildingInformationModel.template(schema="IFC4", unit="m", use_occ=True)
+    wall = bim.create_element("IfcWall", parent=bim.storeys[0], geometry=Mesh.from_vertices_and_faces(vertices, faces), name="wall")
+    bim.create_element("IfcOpeningElement", parent=wall, geometry=box(1, 0.3, 0.5, at=(1, 0, 0)), name="opening")
+    bim.save(str(tmp_path / "mesh.ifc"))
+    back = BuildingInformationModel(str(tmp_path / "mesh.ifc"), use_occ=True, voids_as_modifiers=True)
+    host = next(element for element in back.elements() if element.name == "wall")
+    assert sum(1 for record in back.interaction_records() if isinstance(record, ModifierRecord)) == 1
+    assert (host.base_geometry.volume, host.final_geometry.volume) == (pytest.approx(1.2, abs=1e-6), pytest.approx(1.05, abs=1e-6))
