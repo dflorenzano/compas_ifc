@@ -3469,7 +3469,7 @@ class IFCFile(object):
         if parent.is_a("IfcElement") and child.is_a("IfcElement"):
             # A child below an element in the model tree is a part of it, not a connection:
             # the tree is read from void, fill and aggregate relationships (tree.py).
-            if child.is_a("IfcOpeningElement"):
+            if child.is_a("IfcFeatureElementSubtraction"):  # an opening, or another feature that takes away (IfcVoidingFeature)
                 return self._create_entity("IfcRelVoidsElement", GlobalId=guid, RelatingBuildingElement=parent, RelatedOpeningElement=child)
             if parent.is_a("IfcOpeningElement"):
                 return self._create_entity("IfcRelFillsElement", GlobalId=guid, RelatingOpeningElement=parent, RelatedBuildingElement=child)

@@ -107,3 +107,28 @@ def test_a_model_in_ifc4x3_is_made_written_and_read(tmp_path):
     back = BuildingInformationModel(str(path), use_occ=True)
     assert back.schema_name == "IFC4X3_ADD2"
     assert [element.name for element in back.elements() if element.name == "wall"] == ["wall"]
+
+
+def test_a_voiding_feature_below_an_element_voids_it(tmp_path):
+    """A child of any subtraction class is a void of its parent, not a part: expected values written before the first run.
+
+    A beam 4 x 0.3 x 1 (1.2) with an `IfcVoidingFeature` 1 x 0.3 x 0.5 (0.15) below it: one void relation, a file
+    without validation messages, the body of the beam whole (1.2) and cut by a modifier record (1.05).
+    """
+    import ifcopenshell.validate
+
+    from compas_model.interactions import ModifierRecord
+
+    bim = BuildingInformationModel.template(schema="IFC4", unit="m", use_occ=True)
+    beam = bim.create_element("IfcBeam", parent=bim.storeys[0], geometry=box(4, 0.3, 1), name="beam")
+    bim.create_element("IfcVoidingFeature", parent=beam, geometry=box(1, 0.3, 0.5, at=(1, 0, 0)), name="notch")
+    bim.save(str(tmp_path / "notch.ifc"))
+    file = ifcopenshell.open(str(tmp_path / "notch.ifc"))
+    assert [(r.RelatingBuildingElement.Name, r.RelatedOpeningElement.Name) for r in file.by_type("IfcRelVoidsElement")] == [("beam", "notch")]
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(file, log, express_rules=True)
+    assert len(log.statements) == 0
+    back = BuildingInformationModel(str(tmp_path / "notch.ifc"), use_occ=True, voids_as_modifiers=True)
+    host = next(element for element in back.elements() if element.name == "beam")
+    assert sum(1 for record in back.interaction_records() if isinstance(record, ModifierRecord)) == 1
+    assert (host.base_geometry.volume, host.final_geometry.volume) == (pytest.approx(1.2, abs=1e-6), pytest.approx(1.05, abs=1e-6))

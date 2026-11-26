@@ -24,7 +24,7 @@ install from local clones and for the commits this port was tested with.
 
 ### Changed
 
-* A child that is added below an element is written as a part of it: `IfcRelVoidsElement` for an opening, `IfcRelFillsElement` for an element below an opening, `IfcRelAggregates` for any other element. Before, `create_relationship` wrote `IfcRelConnectsElements`, and the child was not in the tree when the file was read.
+* A child that is added below an element is written as a part of it: `IfcRelVoidsElement` for an opening or another subtraction feature (any `IfcFeatureElementSubtraction`, for example an `IfcVoidingFeature`), `IfcRelFillsElement` for an element below an opening, `IfcRelAggregates` for any other element. Before, `create_relationship` wrote `IfcRelConnectsElements`, and the child was not in the tree when the file was read.
 * Every element that is added gets an `IfcLocalPlacement` relative to its parent, also without a transformation. Before, such an element had no placement and did not follow its parent (for example the elevation of its storey).
 * `BuildingInformationModel.unit = ...` on a new model makes the `IfcProject` and sets its length unit. Before, the call did nothing while the model had no project.
 * The caches of shared bodies (mapped items when a file is read; representation maps when a file is written) belong to the file. Before, they were module dictionaries that were never emptied: a second file in one process could get bodies of the first. Removed: `conversions.reading._MAPPED_GEOMETRY_CACHE`, `conversions.representation.REPRESENTATION_CACHE`, `SHAPE_REP_CACHE`, `REPRESENTATION_MAP_CACHE`.
