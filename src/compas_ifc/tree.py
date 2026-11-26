@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from compas.geometry import Brep
 from compas.geometry import Frame
 from compas.geometry import Transformation
+from compas_model.materials import Material
 from compas_model.modifiers import BrepDifferenceModifier
 
 from compas_ifc.element import GenericElement
@@ -128,8 +129,32 @@ class TreeMixin:
         del self._fill_map
         del self._fillers_to_skip
 
+        self._load_materials()
+
         # Populate interaction graph with non-spatial relationships
         self._load_relationships_into_graph()
+
+    def _load_materials(self):
+        """One ``Material`` per material definition of the file, with its name, assigned to each element that has it.
+
+        The definition is the one ``ifcopenshell.util.element.get_material`` gives (also through the type of the element),
+        without its usage: an ``IfcMaterial`` (``Name``), a layer set (``LayerSetName``), a profile or constituent set
+        (``Name``); without a name (an ``IfcMaterialList``) the names of its materials, joined by ", ".
+        """
+        import ifcopenshell.util.element
+
+        materials = {}  # id of the definition -> Material
+        for element in list(self.elements()):
+            entity = element._ifc_entity.entity if element._ifc_entity is not None else None
+            definition = ifcopenshell.util.element.get_material(entity, should_skip_usage=True) if entity is not None else None
+            if definition is None:
+                continue
+            if definition.id() not in materials:
+                name = getattr(definition, "Name", None) or getattr(definition, "LayerSetName", None)
+                name = name or ", ".join(m.Name for m in ifcopenshell.util.element.get_materials(entity))
+                materials[definition.id()] = Material(name=name)
+                self.add_material(materials[definition.id()])
+            self.assign_material(materials[definition.id()], element=element)
 
     def _load_children(self, ifc_entity, parent_element, parent_global_transform, rectify_placements=True):
         """Recursively load IFC children into the model tree.

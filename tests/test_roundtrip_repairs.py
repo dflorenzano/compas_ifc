@@ -153,3 +153,30 @@ def test_the_opening_of_a_mesh_host_is_a_modifier_record(tmp_path):
     host = next(element for element in back.elements() if element.name == "wall")
     assert sum(1 for record in back.interaction_records() if isinstance(record, ModifierRecord)) == 1
     assert (host.base_geometry.volume, host.final_geometry.volume) == (pytest.approx(1.2, abs=1e-6), pytest.approx(1.05, abs=1e-6))
+
+
+def test_the_material_of_an_element_is_written_and_read_back(tmp_path):
+    """A material of the model is written as one `IfcMaterial` with its name, shared by its elements. Expected values written before the first run.
+
+    Two walls with one `Material("concrete")` and one wall without: one `IfcMaterial`, one `IfcRelAssociatesMaterial` of two
+    objects, no validation messages; read back, the names "concrete", "concrete", None, and one material in the model.
+    """
+    import ifcopenshell.validate
+    from compas_model.materials import Material
+
+    bim = BuildingInformationModel.template(schema="IFC4", unit="m", use_occ=True)
+    concrete = Material(name="concrete")
+    bim.add_material(concrete)
+    for i, material in enumerate((concrete, concrete, None)):
+        bim.create_element("IfcWall", parent=bim.storeys[0], geometry=box(1, 0.2, 1, at=(2 * i, 0, 0)), name=f"w{i}", material=material)
+    bim.save(str(tmp_path / "material.ifc"))
+    file = ifcopenshell.open(str(tmp_path / "material.ifc"))
+    assert [m.Name for m in file.by_type("IfcMaterial")] == ["concrete"]
+    assert [len(r.RelatedObjects) for r in file.by_type("IfcRelAssociatesMaterial")] == [2]
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(file, log, express_rules=True)
+    assert len(log.statements) == 0
+    back = BuildingInformationModel(str(tmp_path / "material.ifc"), use_occ=True)
+    walls = sorted((e for e in back.elements() if e.ifc_type == "IfcWall"), key=lambda e: e.name)
+    assert [w.material.name if w.material else None for w in walls] == ["concrete", "concrete", None]
+    assert len(list(back.materials())) == 1

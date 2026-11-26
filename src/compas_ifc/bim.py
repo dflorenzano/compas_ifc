@@ -100,6 +100,9 @@ class BuildingInformationModel(ElementFactoryMixin, InteractionMixin, TreeMixin,
         # Element lookup by IFC GlobalId
         self._elements_by_global_id: dict[str, GenericElement] = {}
 
+        # One IfcRelAssociatesMaterial per material written (key: the GUID of the Material)
+        self._material_relations = {}
+
         # Validation specifications (opt-in enforcement)
         self.specifications = []
 
@@ -635,11 +638,26 @@ class BuildingInformationModel(ElementFactoryMixin, InteractionMixin, TreeMixin,
                 if attr in element._properties:
                     setattr(ifc_entity, attr, element._properties[attr])
 
+        # Sync material → one IfcMaterial (its name) and one IfcRelAssociatesMaterial per material, shared by its elements
+        if element.material is not None:
+            self._associate_material(ifc_entity, element.material)
+
         # Enforce validation specifications if any are active
         if self.specifications:
             self._enforce_specifications(element)
 
         return result
+
+    def _associate_material(self, ifc_entity, material):
+        import ifcopenshell.guid
+
+        relation = self._material_relations.get(str(material.guid))
+        if relation is None:
+            definition = self._file._create_entity("IfcMaterial", Name=material.name)
+            relation = self._file._create_entity("IfcRelAssociatesMaterial", GlobalId=ifcopenshell.guid.new(), RelatingMaterial=definition, RelatedObjects=[ifc_entity])
+            self._material_relations[str(material.guid)] = relation
+        else:
+            relation.entity.RelatedObjects = list(relation.entity.RelatedObjects) + [ifc_entity.entity]
 
     def remove_element(self, element):
         """Remove a GenericElement from the model and the IFC file.

@@ -21,6 +21,11 @@ install from local clones and for the commits this port was tested with.
 * `IFCFile.load_uncut_geometry(entity)`: the body of a product without its
   openings cut out.
 * Entry point `compas.plugins` for the viewer scene objects.
+* Materials: a file is read with one `compas_model` `Material` per material definition (its name), assigned to each
+  element that has it (`element.material.name`; also through the type of the element). `create_element(..., material=)`
+  and `add_element(..., material=)` write the material as an `IfcMaterial` with its name and one
+  `IfcRelAssociatesMaterial` per material. Before, `element.material` was `None` for every element of a file, and a
+  material given to `add_element` was not written.
 
 ### Changed
 

@@ -89,6 +89,21 @@ def test_get_element_by_global_id_round_trips():
 
 
 @pytest.mark.skipif(not os.path.exists(DUPLEX_PATH), reason="Duplex IFC missing")
+def test_duplex_materials_are_read():
+    # as ifcopenshell gives them: a material for 99 elements, from 16 definitions (layer sets, and one IfcMaterial for the 8 beams)
+    import ifcopenshell
+    import ifcopenshell.util.element
+
+    file = ifcopenshell.open(DUPLEX_PATH)
+    expected = sum(1 for product in file.by_type("IfcElement") if ifcopenshell.util.element.get_material(product) is not None)
+    model = BuildingInformationModel(DUPLEX_PATH, load_geometries=False)
+    with_material = [e for e in model.elements() if e.material is not None]
+    assert len(with_material) == expected == 99
+    assert len(list(model.materials())) == 16
+    assert {e.material.name for e in with_material if e.ifc_type == "IfcBeam"} == {"Metal - Steel - 345 MPa"}
+
+
+@pytest.mark.skipif(not os.path.exists(DUPLEX_PATH), reason="Duplex IFC missing")
 def test_get_elements_by_type_filters_correctly():
     model = BuildingInformationModel(DUPLEX_PATH, load_geometries=False)
     walls = model.get_elements_by_type("IfcWall")

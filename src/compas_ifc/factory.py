@@ -376,7 +376,7 @@ class ElementFactoryMixin:
     @overload
     def create_element(self, ifc_type: str) -> GenericElement: ...
     # endregion overloads:create_element
-    def create_element(self, ifc_type="IfcBuildingElementProxy", parent=None, geometry=None, frame=None, transformation=None, properties=None, name=None):
+    def create_element(self, ifc_type="IfcBuildingElementProxy", parent=None, geometry=None, frame=None, transformation=None, properties=None, name=None, material=None):
         """Create a building element and add it to the model.
 
         The ``ifc_type`` argument accepts flexible input. If the value matches
@@ -403,6 +403,8 @@ class ElementFactoryMixin:
             Property sets.
         name : str, optional
             Element name.
+        material : :class:`compas_model.materials.Material`, optional
+            A material of the model (``add_material`` first); written as an ``IfcMaterial`` with its name.
 
         Returns
         -------
@@ -427,7 +429,7 @@ class ElementFactoryMixin:
         if merged_properties:
             element._properties = merged_properties
 
-        self.add_element(element, parent=parent)
+        self.add_element(element, parent=parent, material=material)
         return element
 
     def _normalise_ifc_type(self, ifc_type):
