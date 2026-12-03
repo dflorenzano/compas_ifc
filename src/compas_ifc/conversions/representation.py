@@ -50,7 +50,9 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
       geometry items and stores the inner shape rep for potential reuse.
     - **2nd use**: promotes the geometry to an instanced representation by
       creating an ``IfcRepresentationMap`` from the stored inner shape rep,
-      then assigns an ``IfcMappedItem`` to this entity.
+      then assigns an ``IfcMappedItem`` to this entity, and to the entity of
+      the 1st use in the place of its direct representation: a shape
+      representation has one user only (``IfcShapeModel.WR11``).
     - **3rd+ use**: reuses the existing map and creates a new
       ``IfcMappedItem`` for each additional entity.
 
@@ -71,9 +73,11 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
 
     if geom_id in shape_reps:
         # 2nd use: promote to instanced representation
-        inner_rep = shape_reps[geom_id]
+        inner_rep, first = shape_reps[geom_id]
         rep_map = _create_representation_map(model, inner_rep)
         representation_maps[geom_id] = rep_map
+        # the entity of the 1st use held the inner representation directly: it becomes an instance of the map too
+        first.Representation.Representations = [_create_mapped_representation(model, rep_map)]
         _assign_mapped_body(model, entity, rep_map)
         return
 
@@ -88,7 +92,7 @@ def assign_body_representation(entity: IfcProduct, representation: Union[Shape, 
         Items=items,
     )
 
-    shape_reps[geom_id] = ifc_shape_representation
+    shape_reps[geom_id] = (ifc_shape_representation, entity)
 
     ifc_product_definition_shape = model._create(
         "IfcProductDefinitionShape",
@@ -237,6 +241,36 @@ def _create_identity_transform_operator(model: BuildingInformationModel):
     )
 
 
+def _create_mapped_representation(model: BuildingInformationModel, rep_map):
+    """Create an ``IfcShapeRepresentation`` (type ``"MappedRepresentation"``) with one ``IfcMappedItem`` of a shared map.
+
+    Parameters
+    ----------
+    model : :class:`BuildingInformationModel`
+    rep_map : :class:`~compas_ifc.entities.base.Base`
+        The ``IfcRepresentationMap`` to reference.
+
+    Returns
+    -------
+    :class:`~compas_ifc.entities.base.Base`
+        The ``IfcShapeRepresentation``.
+    """
+    target = _create_identity_transform_operator(model)
+    mapped_item = model._create(
+        "IfcMappedItem",
+        MappingSource=rep_map,
+        MappingTarget=target,
+    )
+
+    return model._create(
+        "IfcShapeRepresentation",
+        ContextOfItems=model._file.default_body_context,
+        RepresentationIdentifier="Body",
+        RepresentationType="MappedRepresentation",
+        Items=[mapped_item],
+    )
+
+
 def _assign_mapped_body(model: BuildingInformationModel, entity: IfcProduct, rep_map):
     """Create an ``IfcMappedItem`` referencing a shared map and assign to entity.
 
@@ -250,24 +284,9 @@ def _assign_mapped_body(model: BuildingInformationModel, entity: IfcProduct, rep
     rep_map : :class:`~compas_ifc.entities.base.Base`
         The ``IfcRepresentationMap`` to reference.
     """
-    target = _create_identity_transform_operator(model)
-    mapped_item = model._create(
-        "IfcMappedItem",
-        MappingSource=rep_map,
-        MappingTarget=target,
-    )
-
-    outer_rep = model._create(
-        "IfcShapeRepresentation",
-        ContextOfItems=model._file.default_body_context,
-        RepresentationIdentifier="Body",
-        RepresentationType="MappedRepresentation",
-        Items=[mapped_item],
-    )
-
     pds = model._create(
         "IfcProductDefinitionShape",
-        Representations=[outer_rep],
+        Representations=[_create_mapped_representation(model, rep_map)],
     )
     entity.Representation = pds
 

@@ -88,6 +88,11 @@ reproducible, and completes packaging/citation metadata.
 
 ### Fixed
 
+* One geometry object given to several elements gave a file that does not validate
+  (`IfcShapeModel.WR11`): at the second use the shape representation of the first
+  element became the `MappedRepresentation` of an `IfcRepresentationMap` while the
+  first element still used it directly. Now the first element also gets an
+  `IfcMappedItem` of the map, so the inner representation has one user.
 * Geometric connection detection (`compute_connections`) now reproduces the
   designed contact counts again. The `2.0.0` refactor that routed clash
   detection through cached world-coord meshes for speed had regressed it;

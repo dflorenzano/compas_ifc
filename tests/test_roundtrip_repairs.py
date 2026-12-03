@@ -180,3 +180,31 @@ def test_the_material_of_an_element_is_written_and_read_back(tmp_path):
     walls = sorted((e for e in back.elements() if e.ifc_type == "IfcWall"), key=lambda e: e.name)
     assert [w.material.name if w.material else None for w in walls] == ["concrete", "concrete", None]
     assert len(list(back.materials())) == 1
+
+
+@pytest.mark.parametrize("users", [2, 3])
+def test_a_geometry_object_of_several_elements_gives_a_valid_file(tmp_path, users):
+    # one geometry object given to several elements is written once, as a representation map; every element that
+    # uses it has a mapped item, the first one too: a shape representation has one user (IfcShapeModel.WR11)
+    import ifcopenshell.validate
+
+    from compas_ifc.element import GenericElement
+
+    bim = BuildingInformationModel(schema="IFC4", use_occ=True, name="shared")
+    brep = Brep.from_box(Box(1, 1, 1))
+    for index in range(users):
+        bim.add_element(GenericElement(ifc_type="IfcBuildingElementProxy", geometry=brep, transformation=Translation.from_vector([2 * index, 0, 0]), name=f"e{index}"))
+    bim.save(str(tmp_path / "shared.ifc"))
+
+    file = ifcopenshell.open(str(tmp_path / "shared.ifc"))
+    log = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(file, log, express_rules=True)
+    assert [statement["attribute"] for statement in log.statements] == []
+    assert (len(file.by_type("IfcRepresentationMap")), len(file.by_type("IfcMappedItem"))) == (1, users)
+    inner = file.by_type("IfcRepresentationMap")[0].MappedRepresentation
+    assert [entity.is_a() for entity in file.get_inverse(inner)] == ["IfcRepresentationMap"]
+
+    back = BuildingInformationModel(str(tmp_path / "shared.ifc"), use_occ=True)
+    bodies = [element for element in back.elements() if element.name and element.name.startswith("e")]
+    assert sorted(element.name for element in bodies) == [f"e{index}" for index in range(users)]
+    assert [element.geometry.volume for element in bodies] == pytest.approx([1.0] * users)
